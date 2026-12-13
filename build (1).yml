@@ -1,0 +1,30 @@
+name: Build user APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_PUBLIC_API_URL: ${{ vars.API_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Create project
+        run: |
+          npx --yes create-expo-app@latest build --template blank@sdk-57
+          cp App.js build/App.js
+          cd build
+          npx expo install expo-image-picker expo-file-system expo-media-library expo-secure-store expo-application expo-device expo-crypto expo-video react-native-safe-area-context
+          node -e 'const fs=require("fs"),c=require("./app.json");Object.assign(c.expo,{name:"Furious HD Maker",userInterfaceStyle:"dark"});c.expo.android={...c.expo.android,package:"com.furious.hdmaker"};fs.writeFileSync("app.json",JSON.stringify(c))'
+          npx expo prebuild --platform android
+      - name: Build APK
+        run: cd build/android && ./gradlew assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: furious-hd-maker
+          path: build/android/app/build/outputs/apk/release/app-release.apk
